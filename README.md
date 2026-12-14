@@ -64,6 +64,23 @@ done
 
 Each pair of hashes should be identical.
 
+## Uninstall
+
+Removing TinyDevOops from an AWS account takes one delete, and access ends immediately.
+
+1. Open the [TinyDevOops stack in CloudFormation](https://us-east-1.console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks?filteringText=TinyDevOops) (us-east-1), signed in to the account you want to disconnect.
+2. Select **TinyDevOops** and click **Delete**, then confirm. If you ran the free pre-check, delete **TinyDevOopsPrecheck** the same way.
+
+Or from the command line:
+
+```sh
+aws cloudformation delete-stack --stack-name TinyDevOops --region us-east-1
+```
+
+**What gets removed:** everything TinyDevOops created in your account, which is the one read-only role. Nothing else was ever created, so nothing is left behind.
+
+**What doesn't change:** your TinyDevOops account and plan. Deleting the stack stops monitoring that AWS account; to cancel your plan or delete your data, use your [account page](https://tinydevoops.com/account) or email support@tinydevoops.com.
+
 ## Feedback and security
 
 Questions and ideas: open an issue. Found a way any template could do more than it says? Please report it privately; see [SECURITY.md](SECURITY.md).
