@@ -1,0 +1,76 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  TinyDevOops install. Creates one read-only IAM role so TinyDevOops can watch
+  your AWS spend: billing and server metrics, EC2 inventory and instance-launch
+  history. It cannot change, stop or delete anything, and it is explicitly
+  blocked from Cost Explorer so it can never add Cost Explorer charges.
+  Delete this stack to remove TinyDevOops' access completely.
+  Source and line-by-line explanation: https://github.com/tinydevoops/tinydevoops
+
+Parameters:
+  ExternalId:
+    Type: String
+    Description: Your private TinyDevOops ID from your install link. Leave as filled in.
+    AllowedPattern: "^[a-f0-9-]{36}$"
+    ConstraintDescription: Must be the ID from your TinyDevOops install link.
+
+Resources:
+  ReadOnlyRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Path: /tinydevoops/
+      Description: TinyDevOops - read-only access to billing metrics, server metrics, EC2 inventory and launch events.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: arn:aws:iam::481652369848:role/tinydevoops-monitor
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                sts:ExternalId: !Ref ExternalId
+      Policies:
+        - PolicyName: TinyDevOopsReadOnly
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # Daily spend by service (AWS/Billing) and server CPU/network.
+              # Reads metric numbers only; no logs, no data.
+              - Sid: ReadMetrics
+                Effect: Allow
+                Action:
+                  - cloudwatch:GetMetricData
+                  - cloudwatch:GetMetricStatistics
+                  - cloudwatch:ListMetrics
+                Resource: "*"
+              # What is running and what costs money while idle.
+              - Sid: ReadEc2Inventory
+                Effect: Allow
+                Action:
+                  - ec2:DescribeRegions
+                  - ec2:DescribeInstances
+                  - ec2:DescribeInstanceStatus
+                  - ec2:DescribeVolumes
+                  - ec2:DescribeAddresses
+                  - ec2:DescribeNatGateways
+                Resource: "*"
+              # Who launched an instance and when, to explain a spike.
+              - Sid: ReadLaunchHistory
+                Effect: Allow
+                Action: cloudtrail:LookupEvents
+                Resource: "*"
+              # Cost Explorer API calls cost money. Blocked outright.
+              - Sid: NeverCostExplorer
+                Effect: Deny
+                Action: ce:*
+                Resource: "*"
+      Tags:
+        - Key: TinyDevOops
+          Value: install
+
+Outputs:
+  RoleArn:
+    Description: Paste this into your TinyDevOops install page
+    Value: !GetAtt ReadOnlyRole.Arn
