@@ -1,0 +1,47 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  TinyDevOops pre-check. Creates one IAM role that can only list CloudWatch
+  metric names, so TinyDevOops can confirm the AWS/Billing EstimatedCharges
+  metric exists (billing alerts are turned on). It cannot read metric values,
+  your resources or your bill. Delete this stack to remove it.
+
+Parameters:
+  ExternalId:
+    Type: String
+    Description: The one-time ID shown on tinydevoops.com/precheck. Leave as filled in.
+    AllowedPattern: "^[a-f0-9-]{36}$"
+    ConstraintDescription: Must be the ID from the pre-check page.
+
+Resources:
+  PrecheckRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Path: /tinydevoops/
+      Description: TinyDevOops pre-check - can only list CloudWatch metric names.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: arn:aws:iam::481652369848:role/tinydevoops-precheck-lambda
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                sts:ExternalId: !Ref ExternalId
+      Policies:
+        - PolicyName: ListMetricsOnly
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: cloudwatch:ListMetrics
+                Resource: "*"
+      Tags:
+        - Key: TinyDevOops
+          Value: precheck
+
+Outputs:
+  RoleArn:
+    Description: Paste this into tinydevoops.com/precheck
+    Value: !GetAtt PrecheckRole.Arn
