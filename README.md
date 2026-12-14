@@ -16,7 +16,8 @@
 | File | What it is | Status |
 |---|---|---|
 | [`templates/precheck.yaml`](templates/precheck.yaml) | Free pre-check: confirms AWS billing alerts are on | Live |
-| `templates/install.yaml` | The read-only monitoring role and the script schedule | Coming soon |
+| [`templates/install.yaml`](templates/install.yaml) | The read-only monitoring role | Live |
+| `templates/install.yaml` (update) | Schedule for the Linux script, added to the same stack | Coming soon |
 | `scripts/top.sh` | Linux script, run by Systems Manager every 2 hours, that reports what's using your servers | Coming soon |
 | `templates/shutdown-runbook.yaml` | Shutdown tool that only you can run | Coming soon |
 
@@ -32,16 +33,36 @@
 
 **How to remove it:** delete the `TinyDevOopsPrecheck` stack in CloudFormation.
 
+## The install, line by line
+
+[`templates/install.yaml`](templates/install.yaml) creates **one IAM role** and nothing else.
+
+| Permission | Why TinyDevOops needs it |
+|---|---|
+| `cloudwatch:GetMetricData`, `GetMetricStatistics`, `ListMetrics` | Your daily spend by service (the free `AWS/Billing` metric) and server CPU and network. These read metric **numbers** only; no logs or data. AWS doesn't let a policy limit these to certain metrics, so in principle the role can read any CloudWatch metric number in your account. |
+| `ec2:DescribeRegions`, `DescribeInstances`, `DescribeInstanceStatus` | What's running, where, its type and tags, so a spike can be traced to the servers behind it. Instance user data is **not** included. |
+| `ec2:DescribeVolumes`, `DescribeAddresses`, `DescribeNatGateways` | Things that cost money while doing nothing: unattached disks, unused IP addresses, NAT gateways. |
+| `cloudtrail:LookupEvents` | Who launched an instance and when. This reads your free 90-day CloudTrail event history, which records management actions (who did what) across your account. |
+| **Deny** `ce:*` | Cost Explorer API calls cost money. The role is explicitly blocked from them, so TinyDevOops can never add Cost Explorer charges to your bill. |
+
+**What it can't do:** start, stop, change or delete anything; read files in S3, databases, secrets or logs; create users or change permissions. We checked this with IAM's policy simulator: `ec2:StopInstances`, `ec2:TerminateInstances`, `ec2:RunInstances`, `iam:CreateUser` and `s3:GetObject` are all denied.
+
+**Who can use it:** only one role in TinyDevOops' AWS account (`arn:aws:iam::481652369848:role/tinydevoops-monitor`), and only with the private external ID from your install link. The pre-check role is separate and can't be used for monitoring.
+
+**How to remove it:** delete the `TinyDevOops` stack in CloudFormation. Access ends immediately.
+
 ## Check you're installing this exact file
 
-AWS's one-click launch link needs the template in S3, so tinydevoops.com serves it from a public S3 bucket. That file is published from this repository. To confirm the two match:
+AWS's one-click launch link needs the template in S3, so tinydevoops.com serves the templates from a public S3 bucket. Those files are published from this repository. To confirm the two match:
 
 ```sh
-curl -s https://tinydevoops-templates-481652369848.s3.us-east-1.amazonaws.com/precheck.yaml | sha256sum
-curl -s https://raw.githubusercontent.com/tinydevoops/tinydevoops/main/templates/precheck.yaml | sha256sum
+for f in precheck install; do
+  curl -s https://tinydevoops-templates-481652369848.s3.us-east-1.amazonaws.com/$f.yaml | sha256sum
+  curl -s https://raw.githubusercontent.com/tinydevoops/tinydevoops/main/templates/$f.yaml | sha256sum
+done
 ```
 
-The two hashes should be identical.
+Each pair of hashes should be identical.
 
 ## Feedback and security
 
