@@ -35,7 +35,7 @@
 
 ## The install, line by line
 
-[`templates/install.yaml`](templates/install.yaml) creates **one IAM role** and nothing else.
+[`templates/install.yaml`](templates/install.yaml) creates **one IAM role** and nothing else. It also sends TinyDevOops one message when it's ready (see below).
 
 | Permission | Why TinyDevOops needs it |
 |---|---|
@@ -48,6 +48,8 @@
 **What it can't do:** start, stop, change or delete anything; read files in S3, databases, secrets or logs; create users or change permissions. We checked this with IAM's policy simulator: `ec2:StopInstances`, `ec2:TerminateInstances`, `ec2:RunInstances`, `iam:CreateUser` and `s3:GetObject` are all denied.
 
 **Who can use it:** only one role in TinyDevOops' AWS account (`arn:aws:iam::481652369848:role/tinydevoops-monitor`), and only with the private external ID from your install link. The pre-check role is separate and can't be used for monitoring.
+
+**It tells TinyDevOops when it's ready.** The stack also has one *custom resource* named `Connect`. It isn't a resource in your account and grants nothing: when the stack is created, updated or deleted, CloudFormation sends one message to TinyDevOops' SNS topic (`arn:aws:sns:us-east-1:481652369848:tinydevoops-connect`) containing the role's ARN, your private external ID and the stack's ID (which includes your account number). TinyDevOops tests the role and connects the account, so you don't copy the role ARN by hand, and records when you delete the stack. TinyDevOops always answers "success", even when the connect test fails, so a problem with your account never rolls back your stack. Only if TinyDevOops doesn't answer at all (an outage on our side) does CloudFormation give up after 2 minutes and roll the stack back; launch it again later. CloudFormation only sends this to a topic in the stack's own region, so it's skipped in any region other than us-east-1 (the region the install link uses); paste the `RoleArn` output on your account page instead.
 
 **How to remove it:** delete the `TinyDevOops` stack in CloudFormation. Access ends immediately.
 
@@ -77,7 +79,7 @@ Or from the command line:
 aws cloudformation delete-stack --stack-name TinyDevOops --region us-east-1
 ```
 
-**What gets removed:** everything TinyDevOops created in your account, which is the one read-only role. Nothing else was ever created, so nothing is left behind.
+**What gets removed:** everything TinyDevOops created in your account, which is the one read-only role. CloudFormation also sends TinyDevOops one last message, so your account page shows the stack is gone. Nothing else was ever created, so nothing is left behind.
 
 **What doesn't change:** your TinyDevOops account and plan. Deleting the stack stops monitoring that AWS account; to cancel your plan or delete your data, use your [account page](https://tinydevoops.com/account) or email support@tinydevoops.com.
 

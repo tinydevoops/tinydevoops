@@ -4,7 +4,9 @@ Description: >-
   your AWS spend: billing and server metrics, EC2 inventory and instance-launch
   history. It cannot change, stop or delete anything, and it is explicitly
   blocked from Cost Explorer so it can never add Cost Explorer charges.
-  Delete this stack to remove TinyDevOops' access completely.
+  When the stack finishes it tells TinyDevOops the role's name, so you don't
+  have to copy it (us-east-1 only). Delete this stack to remove TinyDevOops'
+  access completely.
   Source and line-by-line explanation: https://github.com/tinydevoops/tinydevoops
 
 Parameters:
@@ -13,6 +15,10 @@ Parameters:
     Description: Your private TinyDevOops ID from your install link. Leave as filled in.
     AllowedPattern: "^[a-f0-9-]{36}$"
     ConstraintDescription: Must be the ID from your TinyDevOops install link.
+
+Conditions:
+  # CloudFormation can only send the connect message to a topic in the stack's own region.
+  InUsEast1: !Equals [!Ref "AWS::Region", us-east-1]
 
 Resources:
   ReadOnlyRole:
@@ -70,7 +76,21 @@ Resources:
         - Key: TinyDevOops
           Value: install
 
+  # Not a resource in your account and not a permission: when the stack is created, updated or deleted,
+  # CloudFormation sends TinyDevOops one message with the role's ARN, your private ExternalId and this
+  # stack's ID. TinyDevOops then tests the role and connects the account, so you don't copy the ARN by hand.
+  # TinyDevOops always answers "success", even if the connect test fails; only if TinyDevOops doesn't answer
+  # at all (an outage on our side) does the stack give up after 2 minutes and roll back.
+  Connect:
+    Type: Custom::TinyDevOopsConnect
+    Condition: InUsEast1
+    Properties:
+      ServiceToken: arn:aws:sns:us-east-1:481652369848:tinydevoops-connect
+      ServiceTimeout: "120"
+      ExternalId: !Ref ExternalId
+      RoleArn: !GetAtt ReadOnlyRole.Arn
+
 Outputs:
   RoleArn:
-    Description: Paste this into your TinyDevOops install page
+    Description: Your TinyDevOops account page connects by itself; paste this there only if it doesn't
     Value: !GetAtt ReadOnlyRole.Arn
