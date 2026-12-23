@@ -8,7 +8,7 @@
 
 1. **Read-only.** TinyDevOops never asks for permission to change, stop or delete your resources.
 2. **You hold the off switch.** Anything that can stop a server lives in your account and runs only when *you* run it. It stops instances; it never terminates them.
-3. **Pennies on your bill.** No Cost Explorer calls and no custom CloudWatch metrics.
+3. **Pennies on your bill.** No ongoing Cost Explorer use (one read when you connect, about 1 cent) and no custom CloudWatch metrics.
 4. **One delete removes everything.** Every resource is created by the stack and tagged `TinyDevOops`.
 
 ## What's here
@@ -43,7 +43,7 @@
 | `ec2:DescribeRegions`, `DescribeInstances`, `DescribeInstanceStatus` | What's running, where, its type and tags, so a spike can be traced to the servers behind it. Instance user data is **not** included. |
 | `ec2:DescribeVolumes`, `DescribeAddresses`, `DescribeNatGateways` | Things that cost money while doing nothing: unattached disks, unused IP addresses, NAT gateways. |
 | `cloudtrail:LookupEvents` | Who launched an instance and when. This reads your free 90-day CloudTrail event history, which records management actions (who did what) across your account. |
-| **Deny** `ce:*` | Cost Explorer API calls cost money. The role is explicitly blocked from them, so TinyDevOops can never add Cost Explorer charges to your bill. |
+| `ce:GetCostAndUsage` | Your past daily spend, read **once, when you connect**, so your spend chart starts with history instead of empty (AWS keeps no billing-metric history from before billing alerts were on). Cost Explorer charges $0.01 per request: we make one, rarely two, and never use it again; daily checks use the free billing metric. IAM can't limit a permission to one use, so this is our promise, not a lock: every call shows in your CloudTrail event history as `GetCostAndUsage`. No other Cost Explorer action is allowed. |
 
 **What it can't do:** start, stop, change or delete anything; read files in S3, databases, secrets or logs; create users or change permissions. We checked this with IAM's policy simulator: `ec2:StopInstances`, `ec2:TerminateInstances`, `ec2:RunInstances`, `iam:CreateUser` and `s3:GetObject` are all denied.
 

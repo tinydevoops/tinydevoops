@@ -2,8 +2,9 @@ AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   TinyDevOops install. Creates one read-only IAM role so TinyDevOops can watch
   your AWS spend: billing and server metrics, EC2 inventory and instance-launch
-  history. It cannot change, stop or delete anything, and it is explicitly
-  blocked from Cost Explorer so it can never add Cost Explorer charges.
+  history. It cannot change, stop or delete anything. It reads Cost Explorer
+  once, when you connect, to show your past spend (about 1 cent, once); no
+  ongoing Cost Explorer use.
   When the stack finishes it tells TinyDevOops the role's name, so you don't
   have to copy it (us-east-1 only). Delete this stack to remove TinyDevOops'
   access completely.
@@ -67,10 +68,12 @@ Resources:
                 Effect: Allow
                 Action: cloudtrail:LookupEvents
                 Resource: "*"
-              # Cost Explorer API calls cost money. Blocked outright.
-              - Sid: NeverCostExplorer
-                Effect: Deny
-                Action: ce:*
+              # Your past daily spend, read once when you connect so your chart starts full.
+              # Cost Explorer charges $0.01 per request; TinyDevOops makes one (rarely two) and never again.
+              # Only this one read action: no forecasts, no reports, no settings.
+              - Sid: PastSpendOnce
+                Effect: Allow
+                Action: ce:GetCostAndUsage
                 Resource: "*"
       Tags:
         - Key: TinyDevOops
